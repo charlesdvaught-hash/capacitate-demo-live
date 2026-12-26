@@ -492,7 +492,7 @@ const BACKEND = new URLSearchParams(location.search).get("backend");
 
 // ── sending a message ───────────────────────────────────────────────────────
 async function post(url, body, headers) {
-  const res = await fetch((BACKEND||"")+url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const res = await fetch((BACKEND ? BACKEND.replace(/\/+$/, "") + "/" : "") + url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error("The bot could not answer that.");
   return res.json();
 }
