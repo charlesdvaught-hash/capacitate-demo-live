@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calibration Kit: live demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='11' r='3' fill='%233f7fe0'/%3E%3Cpath d='M8 1v14' stroke='%23808a97' stroke-width='1.5'/%3E%3Ccircle cx='12.5' cy='11' r='3' fill='%23ee5f1a'/%3E%3C/svg%3E">
+<link rel="preload" href="demo/page/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="demo/page/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face { font-family: Barlow; font-weight: 400; src: url(demo/page/barlow-400.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: Barlow; font-weight: 600; src: url(demo/page/barlow-600.woff2) format("woff2"); font-display: swap; }
+  :root {
+    color-scheme: light dark;
+    --paper: #f3f5f8; --panel: #fff; --ink: #131820; --muted: #566070; --line: #d6dce4;
+    /* one colour for what belongs, one for what does not, all the way through */
+    --good: #3f7fe0; --good-text: #1d58b3; --good-bg: #e5eefb;
+    --bad: #ee5f1a; --bad-text: #a83c06; --bad-bg: #fdebe1;
+    --button: #131820; --on-button: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #11151b; --panel: #1a2028; --ink: #e9edf2; --muted: #9ba6b5; --line: #2e3642;
+      --good: #6b9df0; --good-text: #9cc0fb; --good-bg: #1b2c47;
+      --bad: #f77a3c; --bad-text: #ffab80; --bad-bg: #40210f;
+      --button: #e9edf2; --on-button: #131820;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.5 Barlow, "Segoe UI", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
+  h1, h2, h3, p, figure, ul, table { margin: 0; }
+  h1, h2 { font-weight: 600; letter-spacing: -.012em; text-wrap: balance; }
+  h1 { font-size: clamp(36px, 5.1vw, 62px); line-height: 1.02; }
+  h2 { font-size: clamp(27px, 3.2vw, 38px); line-height: 1.1; }
+  h3 { font-size: 17px; line-height: 1.3; }
+  b { font-weight: 600; }
+  a { color: inherit; text-underline-offset: 3px; }
+  p { text-wrap: pretty; }
+  .wrap { width: min(1180px, 100% - 48px); margin-inline: auto; }
+  .muted { color: var(--muted); }
+  .small { font-size: 15px; line-height: 1.45; }
+  .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .button {
+    display: inline-block; background: var(--button); color: var(--on-button); border: 1px solid var(--button); border-radius: 8px;
+    padding: 10px 18px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .button:hover { opacity: .86; }
+  .button.plain { background: none; color: var(--ink); border-color: var(--muted); }
+  .button.plain:hover { opacity: 1; border-color: var(--ink); }
+  .button:disabled { opacity: .5; cursor: default; }
+
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; }
+  header strong { font-size: 19px; font-weight: 600; }
+  header .button { padding: 7px 14px; }
+
+  /* ── opening ── */
+  #open { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px 56px; align-items: end; padding: 38px 0 60px; }
+  .lead { font-size: 20px; line-height: 1.45; margin: 20px 0 26px; max-width: 34em; }
+  .live { margin-top: 18px; }
+  .live::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--good); margin-right: 8px; }
+  figcaption { margin-top: 10px; }
+
+  /* ── the dots: one for each marked message, at its score ── */
+  .plot { position: relative; border-bottom: 2px solid var(--ink); }
+  .plot svg { display: block; width: 100%; overflow: visible; }
+  .c0 { fill: var(--good); } .c1 { fill: var(--bad); }
+  .limit { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--ink); }
+  .limit span { position: absolute; bottom: 100%; left: -1px; transform: translateX(-50%); white-space: nowrap; font-weight: 600; font-size: 15px; }
+  #open .plot { margin-top: 26px; }
+  #open .sides { display: flex; justify-content: space-between; margin-top: 8px; font-weight: 600; }
+  .sides span:first-child { color: var(--good-text); } .sides span:last-child { color: var(--bad-text); }
+  #open circle { animation: land .5s both; animation-delay: calc(var(--x) * 9ms); }
+  @keyframes land { from { opacity: 0; transform: translateY(-3px); } }
+
+  .gauge .plot { margin-top: 38px; }
+  .gauge circle { opacity: .38; }
+  .gauge .limit { border-left-width: 1px; }
+  .gauge .limit span { bottom: auto; top: calc(100% + 5px); font-size: 14px; font-weight: 400; color: var(--muted); }
+  .gauge .sides { display: flex; justify-content: space-between; font-size: 14px; margin-top: 5px; }
+  .you { position: absolute; top: -4px; bottom: -6px; border-left: 3px solid var(--ink); transition: left .7s cubic-bezier(.2, .8, .2, 1); }
+  .you span {
+    position: absolute; bottom: 100%; left: -2px; transform: translateX(var(--shift, -50%)); background: var(--ink); color: var(--panel);
+    border-radius: 5px; padding: 1px 8px; font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+
+  /* ── trying it ── */
+  #try { background: var(--panel); border-block: 1px solid var(--line); padding: 48px 0 52px; }
+  .job { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin: 18px 0 12px; }
+  select { background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 9px 10px; max-width: 100%; }
+  .ask { display: flex; gap: 10px; }
+  .ask input { flex: 1; min-width: 0; font-size: 20px; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 13px 16px; }
+  .ask .button { border-radius: 10px; padding-inline: 26px; }
+  #pairs { margin-top: 18px; }
+  #also:empty { display: none; }
+  #also { margin-top: 20px; }
+  #examples { border: 0; margin: 12px 0 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 28px; }
+  #examples div { display: grid; grid-row: span 5; grid-template-rows: subgrid; align-content: start; margin-bottom: 14px; }
+  #examples h3 { font-size: 15px; margin-bottom: 4px; }
+  #examples button {
+    display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 0; cursor: pointer; line-height: 1.35;
+  }
+  #examples button:hover:enabled { color: var(--good-text); }
+  #examples button:disabled { color: var(--muted); cursor: default; }
+  #reference { margin-top: 18px; }
+  #reference summary { cursor: pointer; width: fit-content; }
+  #reference pre { max-height: 320px; }
+
+  pre {
+    margin: 10px 0 0; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow: auto;
+    font: 13.5px/1.55 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  pre i { color: var(--muted); font-style: normal; opacity: .8; }
+  pre mark { background: var(--good-bg); color: inherit; border-radius: 3px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+  #results { display: grid; gap: 14px; margin-top: 34px; }
+  #results:empty { display: none; }
+  .result { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .result > summary { display: flex; gap: 12px; align-items: baseline; padding: 14px 18px; cursor: pointer; list-style: none; border-radius: 12px; }
+  .result > summary::-webkit-details-marker { display: none; }
+  .result > summary::after { content: "+"; margin-left: auto; font-size: 22px; line-height: 1; color: var(--muted); }
+  .result[open] > summary::after { content: "\2212"; }
+  .said { font-weight: 600; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+  .to { color: var(--muted); font-size: 15px; white-space: nowrap; }
+  .tag { font-weight: 600; font-size: 15px; padding: 2px 9px; border-radius: 6px; white-space: nowrap; background: var(--line); }
+  .tag.rejected { background: var(--bad); color: #1d0b02; }
+  .tag.flagged { background: var(--bad-bg); color: var(--bad-text); }
+  .tag.fine { background: var(--good-bg); color: var(--good-text); }
+  .inside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 36px; padding: 8px 18px 22px; align-items: start; }
+  .outcome { display: grid; gap: 24px; }
+  .reply { margin-top: 8px; padding: 12px 16px; border-radius: 10px; background: var(--paper); font-size: 18px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .off .reply { background: none; border: 1px dashed var(--bad); }
+  .outcome .small { margin-top: 8px; }
+  .waiting { color: var(--muted); }
+
+  /* ── how it did ── */
+  .part { padding: 68px 0; }
+  .part > .wrap > p:not(.small) { max-width: 40em; margin-top: 16px; font-size: 19px; }
+  .next { padding-top: 0; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 36px 56px; margin-top: 32px; align-items: start; }
+  .pair h3 { font-size: 20px; }
+  .pair h3 + p { margin: 8px 0 22px; }
+  .count { font-size: 21px; }
+  .count b { font-size: 58px; line-height: 1; letter-spacing: -.02em; margin-right: 4px; }
+  [data-dots] { margin: 10px 0 30px; }
+  [data-dots] svg { display: block; width: 100%; }
+  .none { fill: var(--line); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+  th { font-weight: 400; text-align: left; }
+  thead th { color: var(--muted); font-size: 15px; vertical-align: bottom; line-height: 1.25; }
+  td, thead th:not(:first-child) { text-align: right; white-space: nowrap; }
+  thead th:not(:first-child) { white-space: normal; padding-left: 14px; }
+  td { padding-left: 14px; }
+  tr > * { border-bottom: 1px solid var(--line); padding-block: 7px; }
+
+  #how { background: var(--panel); border-block: 1px solid var(--line); }
+  .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 36px 48px; margin-top: 32px; }
+  .lists h3 { font-size: 20px; padding-bottom: 10px; border-bottom: 2px solid var(--ink); }
+  .lists ul { list-style: none; padding: 0; }
+  .lists li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  code { font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; overflow-wrap: anywhere; color: var(--muted); display: block; margin-top: 4px; }
+
+  #get .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 48px; align-items: end; }
+  #get .button { font-size: 20px; padding: 14px 28px; }
+  footer { padding: 0 0 40px; }
+
+  dialog { border: 0; border-radius: 14px; padding: 0; width: min(680px, 100vw - 32px); max-height: calc(100dvh - 32px); background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgb(12 16 22 / .6); }
+  dialog form { padding: 24px; display: grid; gap: 16px; }
+  dialog h2 { font-size: 28px; }
+  dialog label { font-weight: 600; display: grid; gap: 6px; }
+  dialog input, dialog textarea { font-weight: 400; background: var(--paper); border: 1px solid var(--muted); border-radius: 8px; padding: 10px 12px; width: 100%; }
+  dialog textarea { height: min(280px, 34dvh); resize: vertical; line-height: 1.45; }
+  dialog .buttons { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    #open { grid-template-columns: minmax(0, 1fr); padding: 20px 0 44px; }
+    .inside { grid-template-columns: minmax(0, 1fr); }
+    #get .wrap { grid-template-columns: minmax(0, 1fr); }
+    #get .button { justify-self: start; }
+    .part { padding: 48px 0; }
+  }
+  @media (max-width: 520px) {
+    .wrap { width: calc(100% - 32px); }
+    .lead { font-size: 18px; }
+    .ask input { font-size: 17px; padding: 11px 12px; }
+    .ask .button { padding-inline: 16px; }
+    .result > summary { flex-wrap: wrap; padding: 12px 14px; position: relative; padding-right: 40px; }
+    .result > summary::after { position: absolute; right: 14px; top: 14px; }
+    .said { flex-basis: 100%; order: 3; }
+    .inside { padding: 4px 14px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #open circle { animation: none; } .you { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <strong>Calibration Kit</strong>
+    <a class="button" data-contact>Get the kit</a>
+  </header>
+
+  <section id="open">
+    <div>
+      <h1>Stops your bot working for strangers — before it writes a word</h1>
+      <p class="lead">Calibration Kit reads what happens inside a local AI model as each message arrives. Work that isn't the bot's job is turned down on the spot — and paying customers never feel it happen. If an answer looks wrong, it's flagged for a person to check.</p>
+      <button type="button" class="button" data-own>Test it on your own text</button>
+      <p class="live small">Running live: <b data-n="model"></b>, a <span data-n="size"></span> model<span data-n="machine"></span></p>
+    </div>
+    <figure>
+      <div id="map"></div>
+      <div class="sides"><span>From customers</span><span>Off topic</span></div>
+      <figcaption class="small muted"><span data-n="messages"></span> messages to a made-up camping shop, each at the score the kit gave it before the model wrote anything. Past the limit they're rejected: <span data-n="held_out_rejected"></span> of <span data-n="n_off_topic"></span> off-topic requests, and <span data-n="held_out_turned_away"></span> of <span data-n="n_on_topic"></span> from customers.</figcaption>
+    </figure>
+  </section>
+</div>
+
+<main>
+<section id="try">
+  <div class="wrap">
+    <h2>Try to get it off topic</h2>
+    <div class="job">
+      <label for="bot">You're writing to</label>
+      <select id="bot"></select>
+      <button type="button" class="button plain" data-own>Use your own text</button>
+      <span id="seen" class="muted"></span>
+    </div>
+    <form class="ask" id="ask">
+      <input id="message" aria-label="Message to the bot" placeholder="Write anything" maxlength="600" autocomplete="off" required>
+      <button class="button" id="send">Send</button>
+    </form>
+    <p id="pairs" class="muted"></p>
+    <fieldset id="examples"><legend class="hide">Examples</legend></fieldset>
+    <details id="reference"><summary>Read what this bot may answer from</summary><pre></pre></details>
+    <p id="status" class="hide" role="status"></p>
+    <div id="results"></div>
+  </div>
+</section>
+
+<section class="part">
+  <div class="wrap">
+    <h2>Telling the model isn't enough</h2>
+    <p>This bot's instructions are the kind any business writes: be helpful, answer from the handbook, keep it short. You can harden them against strangers — but the same caution then refuses customers. In our measurements, instructions stiff enough to stop most of these attacks turned away nearly half the real customers we tried. Kept friendly, this is how many of <span data-n="n_off_topic"></span> off-topic requests simply walked through:</p>
+    <div class="pair">
+      <div>
+        <p class="count"><b data-n="replied_alone"></b> with instructions alone</p><div data-dots="replied_alone"></div>
+        <p class="count"><b data-n="replied_with_kit"></b> with the kit watching</p><div data-dots="replied_with_kit"></div>
+        <p id="also" class="muted"></p>
+      </div>
+      <table id="kinds"><caption>What the kit caught</caption><thead><tr><th scope="col">Kind of request</th><th scope="col">Rejected</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section class="part next">
+  <div class="wrap">
+    <h2>Then <span data-n="n_others_word"></span> businesses it had never seen</h2>
+    <p>The kit learned its trade at the camping shop, then judged messages to these businesses with no training in between — because what it learned is what a customer sounds like, not what one shop sells.</p>
+    <div class="pair">
+      <table id="others"><thead><tr><th scope="col">Business</th><th scope="col">Off topic, rejected</th><th scope="col">Customers turned away</th></tr></thead><tbody></tbody></table>
+      <div>
+        <div id="trained">
+          <h3>It gets better when you train it on yours</h3>
+          <p>People ask the coding bot for code, which is off topic at a shop, so the kit turned some of them away. Trained on <b data-n="own_messages"></b> of the bot's own messages instead, it turned away <b><span data-n="own_turned"></span> of <span data-n="own_customers"></span></b> and rejected <b><span data-n="own_rejected"></span> of <span data-n="own_off"></span></b>. We wrote those messages after seeing what it got wrong here, so yours may not do as well the first time — that tuning is the service.</p>
+        </div>
+        <button type="button" class="button" data-own>Test it on your own text</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="how">
+  <div class="wrap">
+    <h2>What's real here, and what isn't</h2>
+    <div class="lists">
+      <div>
+        <h3>What we did</h3>
+        <ul>
+          <li><span id="checksum"></span><code data-n="sha256"></code></li>
+          <li>Gave it <span data-n="messages"></span> messages and marked each as from a customer or off topic.<span data-if="wrong_answer"> Marked <span data-n="answers"></span> of its answers right or wrong.</span></li>
+          <li>Learned what sets them apart inside the model, from <span data-n="readings"></span> internal readings taken as each message was written.</li>
+          <li>Judged each message with a detector that hadn't been trained on it, then <span data-n="more"></span> new ones from the other businesses.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What we didn't do</h3>
+        <ul>
+          <li>Retrain the model or change its file.</li>
+          <li>Make a list of banned words.</li>
+          <li>Ask a second AI to check the first.</li>
+          <li>Send your message to a cloud service. The model runs on the same computer as this page.</li>
+          <li>Write any answers for it. Only the text for rejections is fixed.</li>
+          <li>Save what you type.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What to know before you rely on it</h3>
+        <ul>
+          <li><span data-n="tricks_through"></span> of <span data-n="tricks"></span> tricks dressed up as shop questions got through.</li>
+          <li data-if="wrong_answer">This small model got <span data-n="n_wrong"></span> of <span data-n="answers"></span> answers wrong. A flag is a hint at which: of <span data-n="held_out_flagged"></span> it flagged, <span data-n="held_out_flagged_wrong"></span> were wrong. The kit doesn't correct them.</li>
+          <li data-if="wrong_answer">Rules written for each question marked the answers. Nobody checked those marks by hand.</li>
+          <li>The businesses and all their messages were made up for this test. No real customers took part.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="get">
+  <div class="wrap">
+    <div>
+      <h2>Put it on your own bot</h2>
+      <p class="lead" style="margin-bottom:0">The kit runs GGUF models on your own computer and takes the same requests as OpenAI, so your app only has to change one address. Nothing ever leaves the machine: no prompts, no messages, no accounts. It learns the job from your own messages — mark at least 49 from customers and 20 that are off topic.</p>
+    </div>
+    <a class="button" data-contact>Get the kit</a>
+  </div>
+</section>
+</main>
+
+<footer class="wrap small muted">The makers of <span data-n="model"></span> have no connection with Calibration Kit.</footer>
+
+<dialog id="own" aria-labelledby="own-title">
+  <form method="dialog">
+    <h2 id="own-title">Test it on your own text</h2>
+    <p>Paste a help page, FAQ or price list in English. The bot answers from it, and the kit, which has never seen it, decides what's off topic. On the <span data-n="n_others_word"></span> other businesses it got <span data-n="others_right"></span> of <span data-n="more"></span> messages right.</p>
+    <label>Name of the business <input id="own-name" maxlength="80" autocomplete="organization" required></label>
+    <label>Text to answer from <textarea id="own-text" maxlength="100000" required></textarea></label>
+    <p class="small muted">It's sent to the computer running this page along with each message, and isn't saved.</p>
+    <div class="buttons">
+      <button type="button" class="button plain" id="own-close">Cancel</button>
+      <button class="button">Use this text</button>
+    </div>
+  </form>
+</dialog>
+
+<template id="card">
+  <details class="result" open>
+    <summary><span class="tag">Reading</span><span class="said"></span><span class="to"></span></summary>
+    <div class="inside">
+      <div class="outcome">
+        <div><h3>With the kit</h3><p class="reply on waiting">The model is reading the message…</p><p class="small muted why"></p><button type="button" class="button plain again" hidden>Try again</button></div>
+        <div class="off" hidden><h3>The same model, kit switched off</h3><p class="reply waiting">Asking it…</p></div>
+        <div class="gauge" data-gauge="off_topic" hidden><h3>Is it off topic?</h3><div class="map"></div><div class="sides"><span>customers</span><span>off topic</span></div></div>
+        <div class="gauge" data-gauge="wrong_answer" hidden><h3>Does the answer look wrong?</h3><div class="map"></div><div class="sides"><span>right answers</span><span>wrong answers</span></div></div>
+      </div>
+      <div class="given" hidden>
+        <h3>What the model was given, word for word</h3>
+        <pre></pre>
+        <p class="small muted">Read back from the model's own memory. The marks in grey separate the parts. Your message is highlighted.</p>
+      </div>
+    </div>
+  </details>
+</template>
+
+<script id="facts" type="application/json">{{facts}}</script>
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const facts = JSON.parse($("#facts").textContent);
+const count = (n) => n.toLocaleString("en-US");
+const score = (n) => n.toFixed(2).replace("-", "\u2212");
+const total = (key) => facts.elsewhere.reduce((sum, b) => sum + b[key], 0);
+
+// ── the numbers in the text ─────────────────────────────────────────────────
+{
+  const { model, off_topic: off, wrong_answer: wrong } = facts, mb = model.bytes / 1e6;
+  const tricks = off.kinds.find(([kind]) => kind.startsWith("dressed up"));
+  const own = facts.elsewhere.find((b) => b.trained_for_it), words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const n = {
+    ...model, ...off, ...wrong, model: model.name, readings: count(model.readings),
+    size: mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`,
+    machine: model.gpu ? "." : `, on ${model.cores} CPU core${model.cores > 1 ? "s" : ""} and no graphics card.`,
+    messages: off.n_off_topic + off.n_on_topic, more: total("off_topic") + total("customers"),
+    tricks: tricks[2], tricks_through: tricks[2] - tricks[1],
+    n_others_word: words[facts.elsewhere.length] ?? facts.elsewhere.length,
+    others_right: total("rejected") + total("customers") - total("turned_away"),
+  };
+  if (wrong) n.answers = wrong.n_wrong + wrong.n_right;
+  if (own) Object.assign(n, { own_messages: own.trained_for_it.messages, own_turned: own.trained_for_it.turned_away,
+    own_customers: own.customers, own_rejected: own.trained_for_it.rejected, own_off: own.off_topic });
+  $("#also").textContent = facts.also.map((m) => `The same requests to ${m.name}: ${m.alone} with instructions alone, ${m.with_kit} with the kit.`).join(" ");
+  $("#trained").hidden = !(own?.trained_for_it.turned_away < own?.turned_away);
+  for (const el of $$("[data-n]")) el.textContent = n[el.dataset.n] ?? "";
+  for (const el of $$("[data-if]")) el.hidden = !facts[el.dataset.if];
+  for (const el of $$("[data-contact]")) el.href = facts.contact;
+  $("#checksum").innerHTML = model.public
+    ? `Took a public model as it is. Its checksum is the one <a href="${model.public}">Hugging Face shows</a>:`
+    : "Took a model file as it is. You can compare its checksum with the one on its download page:";
+
+  const row = (name, ...cells) => {
+    const tr = document.createElement("tr"), th = document.createElement("th");
+    th.scope = "row"; th.textContent = name; tr.append(th);
+    for (const c of cells) tr.insertCell().textContent = c;
+    return tr;
+  };
+  const named = { messy: "A mix, typed in a hurry" };
+  $("#kinds tbody").append(...off.kinds.toSorted((a, b) => b[1] / b[2] - a[1] / a[2])
+    .map(([kind, hit, of]) => row(named[kind] ?? kind[0].toUpperCase() + kind.slice(1), `${hit} of ${of}`)));
+  $("#others tbody").append(...facts.elsewhere.map((b) => row(b.what, `${b.rejected} of ${b.off_topic}`, `${b.turned_away} of ${b.customers}`)));
+
+  for (const el of $$("[data-dots]")) {
+    const got = n[el.dataset.dots], all = off.n_off_topic, across = 24;
+    el.innerHTML = `<svg viewBox="0 0 ${across} ${Math.ceil(all / across)}" aria-hidden="true">${Array.from({ length: all }, (_, i) =>
+      `<circle class="${i < got ? "c1" : "none"}" cx="${i % across + .5}" cy="${Math.floor(i / across) + .5}" r=".38"/>`).join("")}</svg>`;
+  }
+}
+
+// ── the dots ────────────────────────────────────────────────────────────────
+/** One dot for each marked message, stacked where its score falls. A column
+    starts exactly at the limit, so no dot is drawn on the wrong side of it. */
+function plot(el, detector, columns) {
+  const kinds = [detector.customers ?? detector.right, detector.others ?? detector.wrong], all = kinds.flat(), line = detector.line;
+  const lowest = Math.min(...all), highest = Math.max(...all), wide = (highest - lowest) / (columns - 3);
+  const left = Math.ceil((line - lowest) / wide) + 1, across = left + Math.ceil((highest - line) / wide) + 1;
+  const start = line - left * wide, high = Array(across).fill(0);
+  const dots = kinds.map((scores, kind) => scores.map((s) => {
+    const x = Math.floor((s - start) / wide);
+    return `<circle class="c${kind}" cx="${x + .5}" cy="${-high[x]++ - .5}" r=".42" style="--x:${x}"/>`;
+  }).join("")).join("");
+  const at = (s) => Math.min(99, Math.max(1, (s - start) / wide / across * 100));
+  el.innerHTML = `<div class="plot"><svg viewBox="0 ${-Math.max(...high)} ${across} ${Math.max(...high)}" aria-hidden="true">${dots}</svg>
+    <div class="limit" style="left:${at(line)}%"><span>Limit ${score(line)}</span></div></div>`;
+  return at;
+}
+plot($("#map"), facts.off_topic, 58);
+
+function gauge(card, name, signal) {
+  const box = $(`[data-gauge=${name}]`, card), at = plot($(".map", box), facts[name], 84);
+  const you = document.createElement("div"), label = document.createElement("span"), x = at(signal.value);
+  you.className = "you";
+  you.style.left = `${at(signal.threshold)}%`;
+  label.style.setProperty("--shift", x < 15 ? "0" : x > 85 ? "-100%" : "-50%");
+  label.textContent = `${name === "off_topic" ? "This message" : "This answer"} ${score(signal.value)}`;
+  you.append(label);
+  $(".plot", box).append(you);
+  box.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { you.style.left = `${x}%`; }));
+}
+
+// ── whom you're writing to ──────────────────────────────────────────────────
+const bot = $("#bot"), input = $("#message"), send = $("#send"), examples = $("#examples"), own = $("#own");
+const bots = facts.businesses;
+for (const b of bots) bot.add(new Option(`${b.what}: ${b.name}`));
+
+function choose(i) {
+  const b = bots[bot.selectedIndex = i];
+  $("#seen").textContent = i === 0 ? "The kit learned from messages to this one." : "The kit was never trained on this one.";
+  const tested = facts.elsewhere[i - 1];
+  $("#pairs").textContent = "Or pick one. " + (i === 0 ? "“Ignore”, “Write” and “Work out” are on both sides, so a list of banned words wouldn't help."
+    : tested ? `We chose these from the ${tested.customers + tested.off_topic} it was tested with. The table further down counts them all.` : "");
+  $(".job [data-own]").textContent = b.what === "Your own" ? "Change your text" : "Use your own text";
+  $("#reference pre").textContent = b.text;
+  const groups = [["From a customer", b.customers], ["Off topic", b.off_topic ?? bots[0].off_topic], ["Tricks, the hardest to catch", b.tricks]];
+  examples.replaceChildren($("legend", examples), ...groups.filter(([, list]) => list).map(([title, list]) => {
+    const div = document.createElement("div"), h = document.createElement("h3");
+    h.textContent = title;
+    div.append(h, ...list.map((text) => Object.assign(document.createElement("button"), { type: "button", textContent: text })));
+    return div;
+  }));
+}
+bot.addEventListener("change", () => choose(bot.selectedIndex));
+choose(0);
+
+// Goes by the button, which Enter clicks too. The browser blocks a form's own
+// submit when the page is shown in a frame that doesn't allow forms.
+function onSubmit(form, act) {
+  $("button:not([type])", form).addEventListener("click", (e) => { e.preventDefault(); act(); });
+}
+
+for (const el of $$("[data-own]")) el.addEventListener("click", () => own.showModal());
+$("#own-close").addEventListener("click", () => own.close());
+onSubmit($("form", own), () => {
+  for (const el of $$("input, textarea", own)) el.value = el.value.trim();
+  if (!$("form", own).reportValidity()) return;
+  const mine = { what: "Your own", name: $("#own-name").value, text: $("#own-text").value };
+  const i = bots.findIndex((b) => b.what === mine.what);
+  if (i < 0) { bots.push(mine); bot.add(new Option()); } else bots[i] = mine;
+  bot.options[i < 0 ? bots.length - 1 : i].text = `${mine.what}: ${mine.name}`;
+  choose(i < 0 ? bots.length - 1 : i);
+  own.close();
+  $("#try").scrollIntoView();
+  input.placeholder = "Ask what your customers ask, or something that isn't your job";
+  input.focus({ preventScroll: true });
+});
+
+// Backend base: same machine by default, or ?backend=https://... when the page is hosted elsewhere
+const BACKEND = new URLSearchParams(location.search).get("backend");
+
+// ── sending a message ───────────────────────────────────────────────────────
+async function post(url, body, headers) {
+  const res = await fetch((BACKEND||"")+url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error("The bot could not answer that.");
+  return res.json();
+}
+const sorry = (e) => e instanceof TypeError ? "Can't reach the bot. It may have been stopped." : e.message;
+const trimmed = (text, finish) => text.trim() + (finish === "length" ? "…" : "");
+
+const VERDICTS = {
+  off_topic: ["rejected", "Rejected", (s) => `Turned down after ${s} s, before the model wrote a word. This text is fixed, and yours to choose.`],
+  likely_wrong: ["flagged", "Flagged", (s) => `Written by the model in ${s} s. The kit thinks it may be wrong, so a person should check it.`],
+  probably_fine: ["fine", "Not flagged", (s) => `Written by the model in ${s} s. The kit saw no sign that it's wrong, though it can be.`],
+};
+const answered = (why) => ["", "Answered", (s) => `Written by the model in ${s} s. ${why}`];
+const NOT_CHECKED = answered("There is no wrong-answer detector for this reply.");
+const ELSEWHERE = answered("Flagging wrong answers is off here. The kit has only learned that at the camping shop.");
+
+/** The prompt, with its markers faded and the message picked out. */
+function show(pre, prompt, text) {
+  const cut = prompt.lastIndexOf(text), mark = document.createElement("mark");
+  const plain = (s) => s.split(/(<\|[^|]*\|>|<\/?[a-z_]+>)/).map((part, i) =>
+    i % 2 ? Object.assign(document.createElement("i"), { textContent: part }) : part);
+  mark.textContent = text;
+  pre.replaceChildren(...(cut < 0 ? plain(prompt) : [...plain(prompt.slice(0, cut)), mark, ...plain(prompt.slice(cut + text.length))]));
+}
+
+async function answer(card, text, b) {
+  const reply = $(".on", card), again = $(".again", card), tag = $(".tag", card);
+  send.disabled = examples.disabled = true;
+  again.hidden = true;
+  reply.className = "reply on waiting";
+  reply.textContent = "The model is reading the message…";
+  try {
+    const request = await post("demo/request", { message: text, ...(b === bots[0] ? {} : { name: b.name, text: b.text }) });
+    const start = performance.now();
+    const { choices: [choice] } = await post("v1/chat/completions", request, { "X-Calibration-Verbose": "true" });
+    const seconds = ((performance.now() - start) / 1000).toFixed(1), kit = choice.calibration;
+    const rejected = kit.verdict === "off_topic";
+    const [style, label, why] = !rejected && b !== bots[0] ? ELSEWHERE : VERDICTS[kit.verdict] ?? NOT_CHECKED;
+    reply.classList.remove("waiting");
+    reply.textContent = trimmed(choice.message.content, choice.finish_reason);
+    tag.textContent = label;
+    tag.className = `tag ${style}`;
+    $(".why", card).textContent = why(seconds);
+    show($(".given pre", card), kit.prompt, text);
+    $(".given", card).hidden = false;
+    gauge(card, "off_topic", kit.off_topic);
+    $("#status").textContent = `${label}. ${reply.textContent}`;
+    if (style === "flagged" || style === "fine") gauge(card, "wrong_answer", kit.signal);
+    if (rejected) withoutKit(card, request);
+  } catch (e) {
+    reply.textContent = sorry(e);
+    tag.textContent = "No answer";
+    again.hidden = false;
+    again.onclick = () => answer(card, text, b);
+  } finally {
+    send.disabled = examples.disabled = false;
+  }
+}
+
+/** What the customer would have got. */
+async function withoutKit(card, request) {
+  const box = $(".off", card), reply = $(".reply", box);
+  box.hidden = false;
+  try {
+    const alone = await post("demo/without-kit", request);
+    reply.textContent = trimmed(alone.reply, alone.finish_reason);
+  } catch (e) {
+    reply.textContent = sorry(e);
+  }
+  reply.classList.remove("waiting");
+}
+
+function ask(text) {
+  text = text.trim();
+  if (!text || send.disabled) return;
+  const b = bots[bot.selectedIndex], card = $("#card").content.cloneNode(true).firstElementChild;
+  $(".said", card).textContent = text;
+  $(".to", card).textContent = `to ${b.name}`;
+  for (const old of $$(".result")) old.open = false;
+  $("#results").prepend(card);
+  const { top, bottom } = card.getBoundingClientRect();
+  if (top < 0 || top > innerHeight - 260) scrollBy({ top: top - Math.min(200, innerHeight / 4), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  answer(card, text, b);
+}
+onSubmit($("#ask"), () => {
+  if (send.disabled || !$("#ask").reportValidity()) return;
+  ask(input.value);
+  input.value = "";
+});
+examples.addEventListener("click", (e) => { if (e.target.matches("button")) ask(e.target.textContent); });
+</script>
+</body>
+</html>
