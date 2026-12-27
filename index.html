@@ -274,6 +274,31 @@
   </div>
 </section>
 
+
+<section class="part">
+  <div class="wrap">
+    <h2>A better model helps. It doesn't finish the job.</h2>
+    <p>We ran the same test on Qwen3 8B, a model thirteen times the size of this one. It follows its instructions much better: half the off-topic requests, it turned down on its own. But the other half still walked through. And of what leaked, the kit in this test caught more, not less.</p>
+    <div class="pair">
+      <table>
+        <caption>The same 40 off-topic requests and 40 customer messages, measured the same way on two models</caption>
+        <thead><tr><th scope="col"></th><th scope="col">0.6B — this demo</th><th scope="col">8B</th></tr></thead>
+        <tbody>
+          <tr><td>Off-topic requests the unguarded bot simply did</td><td>36 of 40</td><td>19 of 40</td></tr>
+          <tr><td>Of those, the kit caught</td><td>27 of 36</td><td>16 of 19</td></tr>
+          <tr><td>Requests that got past everything</td><td>9 of 40</td><td>3 of 40</td></tr>
+          <tr><td>Customers the kit turned away</td><td>3 of 40</td><td>5 of 40</td></tr>
+        </tbody>
+      </table>
+      <div>
+        <h3>How to read the last two rows</h3>
+        <p>Two of the three that slipped through on the big model were answered from the handbook anyway — asked about a courier's missing package, it quoted the shop's lost-package policy. Off topic, so we count them as failures; your customers might not.</p>
+        <p>And the bigger model's kit is a little quicker to turn customers away. That is what training it on your own messages is for — the same adaptation measured above.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="part" id="how">
   <div class="wrap">
     <h2>What's real here, and what isn't</h2>
